@@ -58,6 +58,18 @@ private data class BookPalette(val ink: Color, val panel: Color, val panelLight:
 private val DarkPalette = BookPalette(Color(0xFF100E16), Color(0xFF1B1722), Color(0xFF26202D), Color(0xFFC6A36A), Color(0xFFF1D79E), Color(0xFFB7AD9F), Color(0xFFF4F0E8), Color(0xFF49365D))
 private val LightPalette = BookPalette(Color(0xFFF7F4EE), Color(0xFFFFFFFF), Color(0xFFECE5D9), Color(0xFF98713A), Color(0xFF765324), Color(0xFF746D63), Color(0xFF29251F), Color(0xFFE8DCCB))
 private val LocalBookPalette = staticCompositionLocalOf { DarkPalette }
+private val EditorialPublicDomainCoverIds = setOf(
+    "6eb129cb-504a-433b-9f7b-d7351784ff0d", "534b8327-b3a4-48d6-b23c-257e307d0b0b",
+    "3c842c43-682b-40c3-856b-d794b9159b6a", "93dbca93-49c1-496a-b507-178156dc79fa",
+    "d3b46f09-9d2c-4e96-af44-d89e94a53490", "7b3f3e07-073f-4c08-8f8f-c104180ca6cf",
+    "db8d0d77-f971-4467-b89e-78caa8c17966", "34428497-00db-46c6-a275-bf1e3612f06d",
+    "add11d87-4cd3-40c1-a0a2-49419d65791c", "7613ccbc-66cf-402c-8563-c33078d4ba57",
+    "9dce546d-f505-4613-abf5-983a232f0b08", "2ef37e9c-e127-4298-89b8-98a52aec49e1",
+    "04b4eab7-f5a6-44ef-a004-910fbdcad582", "efcefee9-627a-4b76-a608-cf9abe21a412",
+    "4caa17ee-37eb-4feb-aa0d-382e9d8d78c6", "db9c4dfb-35d6-4511-bc4b-33f12c468efc",
+    "f80cf97d-d6ab-4d11-b80b-754d7976d50a", "5c010edb-448f-403e-961e-a5c03d5dde03",
+    "36dd4b9b-5615-471d-bdcb-495eef6a3bfb"
+)
 private val Ink: Color @Composable get() = LocalBookPalette.current.ink
 private val Panel: Color @Composable get() = LocalBookPalette.current.panel
 private val PanelLight: Color @Composable get() = LocalBookPalette.current.panelLight
@@ -660,6 +672,19 @@ private fun BookCard(book: BookItem, downloaded: Boolean, onOpen: () -> Unit, on
                     loading = { CoverPlaceholder(book.title) },
                     error = { CoverPlaceholder(book.title) }
                 )
+                if (book.id in EditorialPublicDomainCoverIds) {
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xDD101721), Color.Transparent, Color(0xBB101721))))) {
+                        Column(Modifier.align(Alignment.TopStart).padding(horizontal = 8.dp, vertical = 9.dp)) {
+                            Text(book.author.uppercase(), color = Color(0xFFF0C779), fontSize = 6.sp, lineHeight = 8.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.height(4.dp))
+                            Text(book.title, color = Color(0xFFFFF0D2), fontSize = 12.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (book.age.isNotBlank()) {
+                            Text(book.age, color = Color(0xFFFFF0D2), fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.align(Alignment.BottomEnd).padding(7.dp).clip(CircleShape).background(Color(0xCC101721)).padding(horizontal = 7.dp, vertical = 4.dp))
+                        }
+                    }
+                }
                 if (book.isInteractive) {
                     Box(Modifier.align(Alignment.TopStart).padding(5.dp).clip(RoundedCornerShape(5.dp)).background(Plum).padding(horizontal = 6.dp, vertical = 3.dp)) {
                         Text("ИНТЕРАКТИВ", color = Cream, fontSize = 7.sp, fontWeight = FontWeight.Bold)
