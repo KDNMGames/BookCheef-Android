@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -1035,6 +1036,7 @@ private fun AccountScreen(
     onLogout: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    val uriHandler = LocalUriHandler.current
     var mergeEmail by remember { mutableStateOf("") }
     var mergePassword by remember { mutableStateOf("") }
     var mergeSecondarySession by remember { mutableStateOf<JSONObject?>(null) }
@@ -1084,6 +1086,7 @@ private fun AccountScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink)
                     ) { Text(if (mergeBusy) "Проверяем…" else "Подтвердить второй аккаунт") }
                     Text("В Android сейчас доступно подтверждение второго профиля по email и паролю. Для OAuth-входа (Google, Telegram, VK, Apple, Госуслуги) используй мастер слияния на сайте BookCheef.", color = Muted, fontSize = 11.sp)
+                    TextButton(onClick = { uriHandler.openUri("https://xn--80ajilqnfgu.space/BookCheef/account") }) { Text("Привязать Google, Telegram и другие способы на сайте", color = GoldLight) }
                 } else {
                     val secondaryUser = mergeSecondarySession?.optJSONObject("user")
                     Text("Второй аккаунт подтверждён: " + (secondaryUser?.optString("email") ?: mergeEmail), color = GoldLight, fontSize = 13.sp, fontWeight = FontWeight.Medium)
