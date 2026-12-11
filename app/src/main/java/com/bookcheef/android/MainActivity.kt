@@ -68,7 +68,7 @@ private fun normalizeCatalogSearch(value: String): String =
 
 private fun switchCatalogKeyboardLayout(value: String): String {
     val en = "qwertyuiopasdfghjklzxcvbnm"
-    val ru = "йцукенгшщзфывапролджэячсмить"
+    val ru = "йцукенгшщзфывапролдячсмить"
     return value.map { char ->
         val low = char.lowercaseChar()
         val enIndex = en.indexOf(low)
