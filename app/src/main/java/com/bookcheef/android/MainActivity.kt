@@ -138,6 +138,8 @@ private fun BookCheefApp(themeMode: String, onThemeMode: (String) -> Unit) {
     var books by remember { mutableStateOf<List<BookItem>>(emptyList()) }
     var collections by remember { mutableStateOf<List<BookCollection>>(emptyList()) }
     var selected by remember { mutableStateOf<BookItem?>(null) }
+    var selectedAuthor by remember { mutableStateOf<AuthorProfile?>(null) }
+    var authorProfiles by remember { mutableStateOf(emptyList<AuthorProfile>()) }
     var readingData by remember { mutableStateOf(BookReadResult()) }
     val readerScrollState = rememberScrollState()
     var downloaded by remember { mutableStateOf(setOf<String>()) }
@@ -160,6 +162,7 @@ private fun BookCheefApp(themeMode: String, onThemeMode: (String) -> Unit) {
             try {
                 books = api.catalog()
                 collections = api.catalogCollections()
+                authorProfiles = api.authorProfiles()
                 downloaded = api.downloadedIds()
             } catch (e: Exception) {
                 error = e.message ?: "Не удалось загрузить каталог"
@@ -194,6 +197,13 @@ private fun BookCheefApp(themeMode: String, onThemeMode: (String) -> Unit) {
                     busy = false
                 }
             }
+        )
+    } else if (selectedAuthor != null) {
+        AuthorProfileScreen(
+            profile = selectedAuthor!!,
+            books = books.filter { it.author.trim() == selectedAuthor!!.authorName },
+            onBack = { selectedAuthor = null },
+            onOpenBook = { book -> selectedAuthor = null; selected = book; readingData = BookReadResult() }
         )
     } else if (selected != null) {
         ReaderScreen(
@@ -390,7 +400,7 @@ private fun BookCheefApp(themeMode: String, onThemeMode: (String) -> Unit) {
                                             val interactiveBooks = books.filter { it.isInteractive }
                                             BookRail("Новинки", newestBooks) { book -> readingData = BookReadResult(); selected = book }
                                             BookRail("Топ книг", topBooks) { book -> readingData = BookReadResult(); selected = book }
-                                            AuthorRail(topAuthors) { author -> search = author; tab = "catalog" }
+                                            AuthorRail(topAuthors, authorProfiles) { author -> selectedAuthor = author }
                                             BookRail("Топ платных книг", topPaidBooks) { book -> readingData = BookReadResult(); selected = book }
                                             BookRail("Топ бесплатных книг", topFreeBooks) { book -> readingData = BookReadResult(); selected = book }
                                             if (interactiveBooks.isNotEmpty()) BookRail("Интерактивные книги", interactiveBooks) { book -> readingData = BookReadResult(); selected = book }
@@ -572,7 +582,7 @@ private fun BookCheefHeader(title: String, onLogout: () -> Unit) {
 
 
 @Composable
-private fun AuthorRail(authors: List<Pair<String, Int>>, onSelect: (String) -> Unit) {
+private fun AuthorRail(authors: List<Pair<String, Int>>, profiles: List<AuthorProfile>, onSelect: (AuthorProfile) -> Unit) {
     if (authors.isEmpty()) return
     Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
         Text("Топ авторов", color = GoldLight, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
@@ -583,7 +593,7 @@ private fun AuthorRail(authors: List<Pair<String, Int>>, onSelect: (String) -> U
         ) {
             items(authors, key = { "author-" + it.first }) { (name, count) ->
                 Card(
-                    modifier = Modifier.width(176.dp).clickable { onSelect(name) },
+                    modifier = Modifier.width(176.dp).clickable { profiles.firstOrNull { it.authorName == name }?.let(onSelect) },
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = Panel),
                     border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .28f))
@@ -593,7 +603,12 @@ private fun AuthorRail(authors: List<Pair<String, Int>>, onSelect: (String) -> U
                             Modifier.size(38.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Plum, PanelLight))),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(name.split(Regex("\\s+")).take(2).mapNotNull { it.firstOrNull()?.toString() }.joinToString("").uppercase(), color = GoldLight, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            val photo = profiles.firstOrNull { it.authorName == name }?.photoUrl
+                            if (!photo.isNullOrBlank()) {
+                                SubcomposeAsyncImage(model = photo, contentDescription = name, modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+                            } else {
+                                Text(name.split(Regex("\\s+")).take(2).mapNotNull { it.firstOrNull()?.toString() }.joinToString("").uppercase(), color = GoldLight, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
@@ -603,6 +618,83 @@ private fun AuthorRail(authors: List<Pair<String, Int>>, onSelect: (String) -> U
                     }
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AuthorProfileScreen(
+    profile: AuthorProfile,
+    books: List<BookItem>,
+    onBack: () -> Unit,
+    onOpenBook: (BookItem) -> Unit
+) {
+    Scaffold(
+        containerColor = Ink,
+        topBar = {
+            TopAppBar(
+                title = { Text(profile.authorName, color = Cream, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Назад", tint = GoldLight) } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Ink, titleContentColor = Cream)
+            )
+        }
+    ) { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (!profile.photoUrl.isNullOrBlank()) {
+                    SubcomposeAsyncImage(model = profile.photoUrl, contentDescription = profile.authorName, modifier = Modifier.size(142.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+                } else {
+                    Box(Modifier.size(142.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Plum, PanelLight))), contentAlignment = Alignment.Center) {
+                        Text(profile.authorName.split(Regex("\\s+")).take(2).mapNotNull { it.firstOrNull()?.toString() }.joinToString("").uppercase(), color = GoldLight, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(profile.authorName, color = Cream, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                if (profile.audience.isNotBlank()) Text(profile.audience, color = Muted, fontSize = 12.sp)
+            }
+            if (profile.bio.isNotBlank()) AuthorInfoBlock("ОБ АВТОРЕ", profile.bio)
+            if (profile.style.isNotBlank()) AuthorInfoBlock("ХАРАКТЕР ПРОИЗВЕДЕНИЙ", profile.style)
+            if (profile.genres.isNotEmpty()) AuthorInfoBlock("ЖАНРЫ", profile.genres.joinToString(" · "))
+            if (profile.themes.isNotEmpty()) AuthorInfoBlock("ТЕМЫ И МОТИВЫ", profile.themes.joinToString(" · "))
+            Text("КНИГИ АВТОРА · ${books.size}", color = GoldLight, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            if (books.isEmpty()) {
+                Text("Пока нет опубликованных книг.", color = Muted, fontSize = 13.sp)
+            } else {
+                books.forEach { book ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth().clickable { onOpenBook(book) },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = Panel),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .22f))
+                    ) {
+                        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (!book.coverUrl.isNullOrBlank()) {
+                                SubcomposeAsyncImage(model = book.coverUrl, contentDescription = book.title, modifier = Modifier.size(width = 64.dp, height = 88.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(book.title, color = Cream, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                if (book.genre.isNotBlank()) Text(book.genre, color = Muted, fontSize = 11.sp)
+                                Text(book.description, color = Muted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AuthorInfoBlock(title: String, body: String) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(title, color = GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(body, color = Cream, fontSize = 13.sp, lineHeight = 19.sp)
         }
     }
 }
