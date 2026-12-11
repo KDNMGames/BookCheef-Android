@@ -150,6 +150,7 @@ class BookCheefApi(context: Context) {
                 age = row.optString("age"),
                 genre = row.optString("genre"),
                 series = row.optString("series"),
+                searchTags = row.optJSONArray("search_tags")?.let { tags -> (0 until tags.length()).map { tags.optString(it) } } ?: emptyList(),
                 isInteractive = row.optBoolean("is_interactive", false),
                 likes = ratingByBook[id]?.first ?: 0,
                 dislikes = ratingByBook[id]?.second ?: 0
@@ -398,6 +399,7 @@ data class BookItem(
     val age: String = "",
     val genre: String = "",
     val series: String = "",
+    val searchTags: List<String> = emptyList(),
     val isInteractive: Boolean = false,
     val likes: Int = 0,
     val dislikes: Int = 0
