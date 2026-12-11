@@ -158,6 +158,34 @@ class BookCheefApi(context: Context) {
         }
     }
 
+    suspend fun authorProfiles(): List<AuthorProfile> = withContext(Dispatchers.IO) {
+        val raw = try {
+            request("/rest/v1/author_profiles?select=*&order=author_name.asc", auth = false).also {
+                prefs.edit().putString("author_profiles_cache", it).apply()
+            }
+        } catch (_: Exception) {
+            prefs.getString("author_profiles_cache", null) ?: return@withContext emptyList()
+        }
+        val rows = try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
+        (0 until rows.length()).mapNotNull { i ->
+            val row = rows.optJSONObject(i) ?: return@mapNotNull null
+            val name = row.optString("author_name").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            fun strings(key: String): List<String> {
+                val arr = row.optJSONArray(key) ?: JSONArray()
+                return (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }
+            }
+            AuthorProfile(
+                authorName = name,
+                photoUrl = publicImageUrl(row.optString("photo_url")),
+                bio = row.optString("bio"),
+                style = row.optString("style"),
+                genres = strings("genres"),
+                themes = strings("themes"),
+                audience = row.optString("audience")
+            )
+        }
+    }
+
     suspend fun catalogCollections(): List<BookCollection> = withContext(Dispatchers.IO) {
         val raw = try {
             request("/rest/v1/site_settings?select=data&id=eq.1", auth = false).also {
@@ -387,6 +415,16 @@ data class BookCollection(
     val description: String,
     val coverUrl: String?,
     val bookIds: Set<String>
+)
+
+data class AuthorProfile(
+    val authorName: String,
+    val photoUrl: String?,
+    val bio: String,
+    val style: String,
+    val genres: List<String>,
+    val themes: List<String>,
+    val audience: String
 )
 
 data class BookItem(
