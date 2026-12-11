@@ -109,6 +109,75 @@ class BookCheefApi(context: Context) {
             .apply()
     }
 
+    suspend fun authenticateSecondary(email: String, password: String): JSONObject = withContext(Dispatchers.IO) {
+        require(email.contains("@")) { "Введите корректную почту второго аккаунта." }
+        require(password.length >= 6) { "Пароль должен содержать не менее 6 символов." }
+        val result = JSONObject(request(
+            "/auth/v1/token?grant_type=password",
+            "POST",
+            JSONObject().put("email", email).put("password", password).toString(),
+            false
+        ))
+        if (result.optString("access_token").isBlank() || result.optJSONObject("user") == null) {
+            throw IllegalStateException("Не удалось подтвердить второй аккаунт. Проверьте почту и пароль.")
+        }
+        result
+    }
+
+    suspend fun previewAccountMerge(secondarySession: JSONObject): JSONObject = withContext(Dispatchers.IO) {
+        refreshIfNeeded()
+        val primaryAccess = prefs.getString("access", null)?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("Войдите в основной аккаунт.")
+        val secondaryAccess = secondarySession.optString("access_token")
+        require(secondaryAccess.isNotBlank()) { "Повторно подтвердите второй аккаунт." }
+        val secondaryId = secondarySession.optJSONObject("user")?.optString("id").orEmpty()
+        require(secondaryId.isNotBlank() && secondaryId != currentUserId()) { "Выберите другой аккаунт: сейчас открыт тот же профиль." }
+        JSONObject(request(
+            "/functions/v1/bookcheef-account-merge",
+            "POST",
+            JSONObject()
+                .put("action", "preview")
+                .put("primaryAccessToken", primaryAccess)
+                .put("secondaryAccessToken", secondaryAccess)
+                .toString(),
+            true
+        ))
+    }
+
+    suspend fun mergeAccounts(secondarySession: JSONObject, expectedWinnerId: String): JSONObject = withContext(Dispatchers.IO) {
+        refreshIfNeeded()
+        val primaryAccess = prefs.getString("access", null)?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("Войдите в основной аккаунт.")
+        val secondaryAccess = secondarySession.optString("access_token")
+        require(secondaryAccess.isNotBlank()) { "Повторно подтвердите второй аккаунт." }
+        val result = JSONObject(request(
+            "/functions/v1/bookcheef-account-merge",
+            "POST",
+            JSONObject()
+                .put("action", "merge")
+                .put("primaryAccessToken", primaryAccess)
+                .put("secondaryAccessToken", secondaryAccess)
+                .put("confirmed", true)
+                .put("expectedWinnerId", expectedWinnerId)
+                .toString(),
+            true
+        ))
+        if (result.optBoolean("success")) {
+            val secondaryUser = secondarySession.optJSONObject("user")
+            val winnerId = result.optString("winnerId")
+            if (secondaryUser?.optString("id") == winnerId) {
+                prefs.edit()
+                    .putString("access", secondaryAccess)
+                    .putString("refresh", secondarySession.optString("refresh_token"))
+                    .putString("email", secondaryUser.optString("email"))
+                    .putString("user_id", winnerId)
+                    .putBoolean("login_completed", true)
+                    .apply()
+            }
+        }
+        result
+    }
+
     fun logout() {
         try { request("/auth/v1/logout", "POST", "{}", true) } catch (_: Exception) {}
         prefs.edit().clear().apply()
