@@ -1119,8 +1119,8 @@ private fun AccountScreen(
                                     Text(account.optString("displayName"), color = Cream, fontWeight = FontWeight.SemiBold)
                                     if (isWinner) Text("Основной профиль", color = GoldLight, fontSize = 11.sp)
                                     Text(String.format(java.util.Locale.US, "%.2f / 100", account.optDouble("score")), color = GoldLight, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                                    Text("Отзывы: \${components.optDouble("reviews")} · Активность: \${components.optDouble("activity")} · Вклад: \${components.optDouble("contributions")} · Достижения: \${components.optDouble("achievements")}", color = Muted, fontSize = 10.sp)
-                                    Text("\${stats.optInt("reviews")} отзывов · \${stats.optInt("activeDays")} дней активности · \${stats.optInt("completedBooks")} книг прочитано", color = Muted, fontSize = 10.sp)
+                                    Text("Отзывы: " + components.optDouble("reviews") + " · Активность: " + components.optDouble("activity") + " · Вклад: " + components.optDouble("contributions") + " · Достижения: " + components.optDouble("achievements"), color = Muted, fontSize = 10.sp)
+                                    Text(stats.optInt("reviews").toString() + " отзывов · " + stats.optInt("activeDays") + " дней активности · " + stats.optInt("completedBooks") + " книг прочитано", color = Muted, fontSize = 10.sp)
                                 }
                             }
                         }
