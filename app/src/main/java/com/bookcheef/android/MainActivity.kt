@@ -59,6 +59,27 @@ private val DarkPalette = BookPalette(Color(0xFF100E16), Color(0xFF1B1722), Colo
 private val LightPalette = BookPalette(Color(0xFFF7F4EE), Color(0xFFFFFFFF), Color(0xFFECE5D9), Color(0xFF98713A), Color(0xFF765324), Color(0xFF746D63), Color(0xFF29251F), Color(0xFFE8DCCB))
 private val LocalBookPalette = staticCompositionLocalOf { DarkPalette }
 private val EditorialPublicDomainCoverIds = emptySet<String>()
+
+private fun normalizeCatalogSearch(value: String): String =
+    value.lowercase().replace('ё', 'е')
+        .replace(Regex("[^a-zа-я0-9\\s-]"), " ")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+
+private fun switchCatalogKeyboardLayout(value: String): String {
+    val en = "qwertyuiopasdfghjklzxcvbnm"
+    val ru = "йцукенгшщзфывапролячсмить"
+    return value.map { char ->
+        val low = char.lowercaseChar()
+        val enIndex = en.indexOf(low)
+        val ruIndex = ru.indexOf(low)
+        when {
+            enIndex >= 0 -> ru[enIndex]
+            ruIndex >= 0 -> en[ruIndex]
+            else -> char
+        }
+    }.joinToString("")
+}
 private val Ink: Color @Composable get() = LocalBookPalette.current.ink
 private val Panel: Color @Composable get() = LocalBookPalette.current.panel
 private val PanelLight: Color @Composable get() = LocalBookPalette.current.panelLight
@@ -273,17 +294,29 @@ private fun BookCheefApp(themeMode: String, onThemeMode: (String) -> Unit) {
                 )
                 else -> {
                     val shown = if (tab == "downloads") books.filter { downloaded.contains(it.id) } else books
-                    val filteredBase = shown.filter {
-                        (selectedGenre == "Все жанры" || it.genre == selectedGenre) &&
-                        (selectedAge == "Любой возраст" || it.age == selectedAge) &&
-                        (search.isBlank() || listOf(it.title, it.author, it.description, it.genre, it.series).joinToString(" ").contains(search, ignoreCase = true))
+                    val searchVariants = listOf(
+                        normalizeCatalogSearch(search),
+                        normalizeCatalogSearch(switchCatalogKeyboardLayout(search))
+                    ).filter { it.isNotBlank() }
+                    val filteredBase = shown.filter { book ->
+                        (selectedGenre == "Все жанры" || book.genre == selectedGenre) &&
+                        (selectedAge == "Любой возраст" || book.age == selectedAge) &&
+                        (searchVariants.isEmpty() || searchVariants.any { query ->
+                            val haystack = normalizeCatalogSearch(
+                                listOf(book.title, book.author, book.description, book.genre, book.series)
+                                    .plus(book.searchTags).joinToString(" ")
+                            )
+                            haystack.contains(query) || query.split(Regex("\\s+")).filter { it.isNotBlank() }.all { haystack.contains(it) }
+                        })
                     }
                     val filtered = when (sortMode) {
                         "Название" -> filteredBase.sortedBy { it.title.lowercase() }
                         "Сначала бесплатные" -> filteredBase.sortedByDescending { it.isFree }
                         else -> filteredBase
                     }
-                    val topBooks = books.sortedWith(compareByDescending<BookItem> { if (it.likes + it.dislikes > 0) it.likes.toDouble() / (it.likes + it.dislikes) else 0.0 }.thenByDescending { it.likes + it.dislikes }).take(5)
+                    val topBooks = books.sortedWith(compareByDescending<BookItem> { if (it.likes + it.dislikes > 0) it.likes.toDouble() / (it.likes + it.dislikes) else 0.0 }.thenByDescending { it.likes + it.dislikes }).take(4)
+                    val topAuthors = books.filter { it.author.isNotBlank() }.groupBy { it.author }.entries
+                        .sortedByDescending { it.value.size }.take(4).map { it.key to it.value.size }
                     val genres = listOf("Все жанры") + books.map { it.genre }.filter { it.isNotBlank() }.distinct().sorted()
                     val ages = listOf("Любой возраст") + books.map { it.age }.filter { it.isNotBlank() }.distinct().sorted()
                     Column(Modifier.fillMaxSize().padding(padding)) {
@@ -357,6 +390,7 @@ private fun BookCheefApp(themeMode: String, onThemeMode: (String) -> Unit) {
                                             val interactiveBooks = books.filter { it.isInteractive }
                                             BookRail("Новинки", newestBooks) { book -> readingData = BookReadResult(); selected = book }
                                             BookRail("Топ книг", topBooks) { book -> readingData = BookReadResult(); selected = book }
+                                            AuthorRail(topAuthors) { author -> search = author; tab = "catalog" }
                                             BookRail("Топ платных книг", topPaidBooks) { book -> readingData = BookReadResult(); selected = book }
                                             BookRail("Топ бесплатных книг", topFreeBooks) { book -> readingData = BookReadResult(); selected = book }
                                             if (interactiveBooks.isNotEmpty()) BookRail("Интерактивные книги", interactiveBooks) { book -> readingData = BookReadResult(); selected = book }
@@ -534,6 +568,43 @@ private fun BookCheefHeader(title: String, onLogout: () -> Unit) {
         actions = { IconButton(onClick = onLogout) { Icon(Icons.Default.Logout, "Выйти", tint = Muted) } },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Ink, titleContentColor = Cream)
     )
+}
+
+
+@Composable
+private fun AuthorRail(authors: List<Pair<String, Int>>, onSelect: (String) -> Unit) {
+    if (authors.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+        Text("Топ авторов", color = GoldLight, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        androidx.compose.foundation.lazy.LazyRow(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(end = 4.dp)
+        ) {
+            items(authors, key = { "author-\${it.first}" }) { (name, count) ->
+                Card(
+                    modifier = Modifier.width(176.dp).clickable { onSelect(name) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = Panel),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .28f))
+                ) {
+                    Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(38.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Plum, PanelLight))),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(name.split(Regex("\\s+")).take(2).mapNotNull { it.firstOrNull()?.toString() }.joinToString("").uppercase(), color = GoldLight, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(name, color = Cream, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text("\$count \${if (count == 1) "книга" else if (count < 5) "книги" else "книг"}", color = Muted, fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
