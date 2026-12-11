@@ -400,7 +400,8 @@ private fun BookCheefApp(themeMode: String, onThemeMode: (String) -> Unit) {
                                             val interactiveBooks = books.filter { it.isInteractive }
                                             BookRail("Новинки", newestBooks) { book -> readingData = BookReadResult(); selected = book }
                                             BookRail("Топ книг", topBooks) { book -> readingData = BookReadResult(); selected = book }
-                                            AuthorRail(topAuthors, authorProfiles) { author -> selectedAuthor = author }
+                                            AuthorRail("Топ авторов", topAuthors, authorProfiles) { author -> selectedAuthor = author }
+                                            AuthorRail("Все авторы", authorProfiles.map { profile -> profile.authorName to books.count { it.author.trim() == profile.authorName } }, authorProfiles) { author -> selectedAuthor = author }
                                             BookRail("Топ платных книг", topPaidBooks) { book -> readingData = BookReadResult(); selected = book }
                                             BookRail("Топ бесплатных книг", topFreeBooks) { book -> readingData = BookReadResult(); selected = book }
                                             if (interactiveBooks.isNotEmpty()) BookRail("Интерактивные книги", interactiveBooks) { book -> readingData = BookReadResult(); selected = book }
@@ -582,10 +583,10 @@ private fun BookCheefHeader(title: String, onLogout: () -> Unit) {
 
 
 @Composable
-private fun AuthorRail(authors: List<Pair<String, Int>>, profiles: List<AuthorProfile>, onSelect: (AuthorProfile) -> Unit) {
+private fun AuthorRail(title: String, authors: List<Pair<String, Int>>, profiles: List<AuthorProfile>, onSelect: (AuthorProfile) -> Unit) {
     if (authors.isEmpty()) return
     Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-        Text("Топ авторов", color = GoldLight, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(title, color = GoldLight, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         androidx.compose.foundation.lazy.LazyRow(
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
