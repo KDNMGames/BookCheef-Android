@@ -68,7 +68,7 @@ private fun normalizeCatalogSearch(value: String): String =
 
 private fun switchCatalogKeyboardLayout(value: String): String {
     val en = "qwertyuiopasdfghjklzxcvbnm"
-    val ru = "йцукенгшщзфывапролячсмить"
+    val ru = "йцукенгшщзфывапролджэячсмить"
     return value.map { char ->
         val low = char.lowercaseChar()
         val enIndex = en.indexOf(low)
@@ -581,7 +581,7 @@ private fun AuthorRail(authors: List<Pair<String, Int>>, onSelect: (String) -> U
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(end = 4.dp)
         ) {
-            items(authors, key = { "author-\${it.first}" }) { (name, count) ->
+            items(authors, key = { "author-" + it.first }) { (name, count) ->
                 Card(
                     modifier = Modifier.width(176.dp).clickable { onSelect(name) },
                     shape = RoundedCornerShape(14.dp),
@@ -598,7 +598,7 @@ private fun AuthorRail(authors: List<Pair<String, Int>>, onSelect: (String) -> U
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(name, color = Cream, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text("\$count \${if (count == 1) "книга" else if (count < 5) "книги" else "книг"}", color = Muted, fontSize = 10.sp)
+                            Text(count.toString() + " " + (if (count == 1) "книга" else if (count < 5) "книги" else "книг"), color = Muted, fontSize = 10.sp)
                         }
                     }
                 }
