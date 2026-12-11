@@ -292,6 +292,8 @@ private fun BookCheefApp(themeMode: String, onThemeMode: (String) -> Unit) {
         ) { padding ->
             when (tab) {
                 "account" -> AccountScreen(
+                    api = api,
+                    onMergeComplete = { error = "Аккаунты объединены. Основной профиль обновлён." },
                     email = api.currentEmail(),
                     textScale = textScale,
                     themeMode = themeMode,
@@ -1020,6 +1022,8 @@ private fun ReaderIllustration(url: String?, alt: String?) {
 
 @Composable
 private fun AccountScreen(
+    api: BookCheefApi,
+    onMergeComplete: () -> Unit,
     email: String,
     textScale: Float,
     onTextScale: (Float) -> Unit,
@@ -1030,6 +1034,15 @@ private fun AccountScreen(
     storageBytes: Long,
     onLogout: () -> Unit
 ) {
+    val scope = rememberCoroutineScope()
+    var mergeEmail by remember { mutableStateOf("") }
+    var mergePassword by remember { mutableStateOf("") }
+    var mergeSecondarySession by remember { mutableStateOf<JSONObject?>(null) }
+    var mergePreview by remember { mutableStateOf<JSONObject?>(null) }
+    var mergeBusy by remember { mutableStateOf(false) }
+    var mergeError by remember { mutableStateOf("") }
+    var mergeNotice by remember { mutableStateOf("") }
+    var confirmMerge by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -1045,6 +1058,108 @@ private fun AccountScreen(
                     Text(email.ifBlank { "Аккаунт BookCheef" }, color = Muted, fontSize = 12.sp)
                 }
             }
+        }
+        Text("Привязка и слияние аккаунтов", color = GoldLight, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .24f))) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Объедини два профиля BookCheef", color = Cream, fontWeight = FontWeight.SemiBold)
+                Text("Подтверди владение вторым аккаунтом. Система сравнит репутацию и выберет профиль с более высоким результатом. Избранное, отзывы, оценки, прогресс чтения, подписка и заявки автора будут объединены.", color = Muted, fontSize = 12.sp)
+                if (mergeSecondarySession == null) {
+                    OutlinedTextField(value = mergeEmail, onValueChange = { mergeEmail = it }, label = { Text("Email второго аккаунта") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+                    OutlinedTextField(value = mergePassword, onValueChange = { mergePassword = it }, label = { Text("Пароль второго аккаунта") }, singleLine = true, modifier = Modifier.fillMaxWidth(), visualTransformation = PasswordVisualTransformation())
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                mergeBusy = true; mergeError = ""; mergeNotice = ""
+                                try {
+                                    mergeSecondarySession = api.authenticateSecondary(mergeEmail.trim(), mergePassword)
+                                    mergePreview = null
+                                    mergeNotice = "Второй аккаунт подтверждён."
+                                } catch (e: Exception) { mergeError = e.message ?: "Не удалось подтвердить второй аккаунт." }
+                                mergeBusy = false
+                            }
+                        },
+                        enabled = !mergeBusy && mergeEmail.contains("@") && mergePassword.length >= 6,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink)
+                    ) { Text(if (mergeBusy) "Проверяем…" else "Подтвердить второй аккаунт") }
+                    Text("В Android сейчас доступно подтверждение второго профиля по email и паролю. Для OAuth-входа (Google, Telegram, VK, Apple, Госуслуги) используй мастер слияния на сайте BookCheef.", color = Muted, fontSize = 11.sp)
+                } else {
+                    val secondaryUser = mergeSecondarySession?.optJSONObject("user")
+                    Text("Второй аккаунт подтверждён: " + (secondaryUser?.optString("email") ?: mergeEmail), color = GoldLight, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    mergeBusy = true; mergeError = ""; mergeNotice = ""
+                                    try { mergePreview = api.previewAccountMerge(mergeSecondarySession!!) }
+                                    catch (e: Exception) { mergeError = e.message ?: "Не удалось сравнить аккаунты." }
+                                    mergeBusy = false
+                                }
+                            },
+                            enabled = !mergeBusy,
+                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink),
+                            modifier = Modifier.weight(1f)
+                        ) { Text(if (mergeBusy) "Сравниваем…" else "Сравнить репутацию") }
+                        OutlinedButton(onClick = { mergeSecondarySession = null; mergePreview = null; mergePassword = ""; mergeNotice = ""; mergeError = "" }, enabled = !mergeBusy) { Text("Отказаться", color = GoldLight) }
+                    }
+                }
+                mergePreview?.let { preview ->
+                    val accounts = preview.optJSONArray("accounts")
+                    val winnerId = preview.optString("winnerId")
+                    Text("Сравнение репутации", color = Cream, fontWeight = FontWeight.SemiBold)
+                    if (accounts != null) {
+                        for (i in 0 until accounts.length()) {
+                            val account = accounts.optJSONObject(i) ?: continue
+                            val components = account.optJSONObject("components") ?: JSONObject()
+                            val stats = account.optJSONObject("stats") ?: JSONObject()
+                            val isWinner = account.optString("id") == winnerId
+                            Card(colors = CardDefaults.cardColors(containerColor = if (isWinner) Gold.copy(alpha = .12f) else PanelLight), border = androidx.compose.foundation.BorderStroke(1.dp, if (isWinner) Gold.copy(alpha = .6f) else Muted.copy(alpha = .2f))) {
+                                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(account.optString("displayName"), color = Cream, fontWeight = FontWeight.SemiBold)
+                                    if (isWinner) Text("Основной профиль", color = GoldLight, fontSize = 11.sp)
+                                    Text(String.format(java.util.Locale.US, "%.2f / 100", account.optDouble("score")), color = GoldLight, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                                    Text("Отзывы: \${components.optDouble("reviews")} · Активность: \${components.optDouble("activity")} · Вклад: \${components.optDouble("contributions")} · Достижения: \${components.optDouble("achievements")}", color = Muted, fontSize = 10.sp)
+                                    Text("\${stats.optInt("reviews")} отзывов · \${stats.optInt("activeDays")} дней активности · \${stats.optInt("completedBooks")} книг прочитано", color = Muted, fontSize = 10.sp)
+                                }
+                            }
+                        }
+                    }
+                    Text("Основным станет профиль с большей репутацией. Его имя и аватар сохранятся. Файлы книг и аудио не копируются: их ссылки останутся без изменений.", color = Muted, fontSize = 11.sp)
+                    if (preview.optBoolean("emailPasswordWillBeRemoved")) {
+                        Text("Важно: email и пароль удаляемого аккаунта не переносятся. После слияния используй логин и пароль основного профиля.", color = Color(0xFFE7B46E), fontSize = 11.sp)
+                    }
+                    Button(onClick = { confirmMerge = true }, enabled = !mergeBusy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink)) {
+                        Text(if (mergeBusy) "Объединяем…" else "Выполнить слияние")
+                    }
+                }
+                if (mergeError.isNotBlank()) Text(mergeError, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                if (mergeNotice.isNotBlank()) Text(mergeNotice, color = GoldLight, fontSize = 12.sp)
+            }
+        }
+        if (confirmMerge && mergePreview != null && mergeSecondarySession != null) {
+            AlertDialog(
+                onDismissRequest = { confirmMerge = false },
+                title = { Text("Подтвердить слияние?") },
+                text = { Text("Дублирующий аккаунт будет удалён без возможности восстановления. Все пользовательские данные будут объединены с основным профилем. Продолжить?") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmMerge = false
+                        scope.launch {
+                            mergeBusy = true; mergeError = ""; mergeNotice = ""
+                            try {
+                                val result = api.mergeAccounts(mergeSecondarySession!!, mergePreview!!.optString("winnerId"))
+                                if (!result.optBoolean("success")) throw IllegalStateException(result.optString("error", "Слияние не завершено."))
+                                mergeSecondarySession = null; mergePreview = null; mergePassword = ""
+                                mergeNotice = "Аккаунты объединены. Основной профиль сохранён, дублирующий аккаунт удалён."
+                                onMergeComplete()
+                            } catch (e: Exception) { mergeError = e.message ?: "Не удалось выполнить слияние." }
+                            mergeBusy = false
+                        }
+                    }) { Text("Объединить", color = GoldLight) }
+                },
+                dismissButton = { TextButton(onClick = { confirmMerge = false }) { Text("Отмена", color = Muted) } }
+            )
         }
         Text("Настройки чтения", color = GoldLight, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
