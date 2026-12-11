@@ -504,7 +504,7 @@ private fun AuthScreen(
                 contentAlignment = Alignment.Center
             ) { Icon(Icons.Default.MenuBook, null, tint = GoldLight, modifier = Modifier.size(36.dp)) }
             Spacer(Modifier.height(15.dp))
-            Text("BookCheef", color = GoldLight, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text("ЛитоСфера", color = GoldLight, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Text("Книжная галерея", color = Muted, fontSize = 13.sp)
             Spacer(Modifier.height(25.dp))
             Text(if (register) "Создать аккаунт" else "С возвращением!", color = Cream, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
@@ -574,7 +574,7 @@ private fun BookCheefHeader(title: String, onLogout: () -> Unit) {
                 }
                 Spacer(Modifier.width(11.dp))
                 Column {
-                    Text("BookCheef", color = GoldLight, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text("ЛитоСфера", color = GoldLight, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                     Text(title, color = Muted, fontSize = 10.sp)
                 }
             }
@@ -1056,15 +1056,15 @@ private fun AccountScreen(
                 }
                 Spacer(Modifier.width(13.dp))
                 Column {
-                    Text("Ваш аккаунт BookCheef", color = GoldLight, fontWeight = FontWeight.SemiBold)
-                    Text(email.ifBlank { "Аккаунт BookCheef" }, color = Muted, fontSize = 12.sp)
+                    Text("Ваш аккаунт ЛитоСфера", color = GoldLight, fontWeight = FontWeight.SemiBold)
+                    Text(email.ifBlank { "Аккаунт ЛитоСфера" }, color = Muted, fontSize = 12.sp)
                 }
             }
         }
         Text("Привязка и слияние аккаунтов", color = GoldLight, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Card(colors = CardDefaults.cardColors(containerColor = Panel), border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .24f))) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Объедини два профиля BookCheef", color = Cream, fontWeight = FontWeight.SemiBold)
+                Text("Объедини два профиля ЛитоСферы", color = Cream, fontWeight = FontWeight.SemiBold)
                 Text("Подтверди владение вторым аккаунтом. Система сравнит репутацию и выберет профиль с более высоким результатом. Избранное, отзывы, оценки, прогресс чтения, подписка и заявки автора будут объединены.", color = Muted, fontSize = 12.sp)
                 if (mergeSecondarySession == null) {
                     OutlinedTextField(value = mergeEmail, onValueChange = { mergeEmail = it }, label = { Text("Email второго аккаунта") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
@@ -1085,7 +1085,7 @@ private fun AccountScreen(
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink)
                     ) { Text(if (mergeBusy) "Проверяем…" else "Подтвердить второй аккаунт") }
-                    Text("В Android сейчас доступно подтверждение второго профиля по email и паролю. Для OAuth-входа (Google, Telegram, VK, Apple, Госуслуги) используй мастер слияния на сайте BookCheef.", color = Muted, fontSize = 11.sp)
+                    Text("В Android сейчас доступно подтверждение второго профиля по email и паролю. Для OAuth-входа (Google, Telegram, VK, Apple, Госуслуги) используй мастер слияния на сайте ЛитоСферы.", color = Muted, fontSize = 11.sp)
                     TextButton(onClick = { uriHandler.openUri("https://xn--80ajilqnfgu.space/BookCheef/account") }) { Text("Привязать Google, Telegram и другие способы на сайте", color = GoldLight) }
                 } else {
                     val secondaryUser = mergeSecondarySession?.optJSONObject("user")
